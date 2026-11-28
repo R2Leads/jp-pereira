@@ -1,9 +1,6 @@
 name: Supabase Database Keep-Alive
 
 on:
-  schedule:
-    # O workflow publicado e o monitor Cronitor usam o mesmo cron em UTC.
-    - cron: '17 6,18 * * *'
   workflow_dispatch:
 
 permissions: {}
