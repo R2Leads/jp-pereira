@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {randomUUID,createHash} from "node:crypto";
-import ExcelJS from "exceljs";
+import ExcelJS from "@alosha/xlsx/compat";
 import {db,pool} from "../src/db";
 import {locatorPoints} from "../src/db/schema";
 import {assertDemoDatabase} from "../scripts/local-db-guard";
@@ -18,7 +18,7 @@ test("API protege modelo/prévia/confirmação e confere a planilha sem gravar c
  const headers={Origin:base,Cookie:(login.headers.get("set-cookie")??"").split(";")[0]};
  const model=await fetch(base+"/api/admin/points/import/template",{headers});assert.equal(model.status,200);
  assert.match(model.headers.get("content-disposition")??"",/modelo-parceiros.*xlsx/);
- const book=new ExcelJS.Workbook();await book.xlsx.load(await model.arrayBuffer());const sheet=book.getWorksheet("Parceiros")!;
+ const book=new ExcelJS.Workbook();await book.xlsx.load(new Uint8Array(await model.arrayBuffer()));const sheet=book.getWorksheet("Parceiros")!;
  const name="TESTE PRÉVIA "+randomUUID();
  sheet.getRow(2).values=[name,"Rua teste, 10, Centro","São Paulo","SP","01234000"];
  sheet.getRow(3).values=[name,"Rua teste, 10, Centro","São Paulo","SP","01234000"];

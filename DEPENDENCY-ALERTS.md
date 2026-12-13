@@ -6,7 +6,6 @@ Atualizado em 2026-12-13. Versões verificadas no registry npm e alertas consult
 
 | Dependência | Resolução | Observação |
 | --- | --- | --- |
-| `unzipper` | `0.12.5` | Override restrito a `exceljs`; `0.12.4` ainda tinha aviso. |
 | `next` | `16.4.5` | Atualização direta e alinhamento de `eslint-config-next`. |
 | `nodemailer` | `10.6.5` | Atualização direta. |
 | `cross-spawn` | `7.1.1` | Override na mesma major. |
@@ -14,10 +13,10 @@ Atualizado em 2026-12-13. Versões verificadas no registry npm e alertas consult
 | `flatted` | `3.5.0` | Override na mesma major. |
 | `minimatch` | `11.0.10` para consumidores que pedem `^10` ou `^11` | Evita `11.0.8`, que já tem aviso posterior; consumidores que pedem `^3` e `^5` mantêm suas majors. |
 
-## Avisos adicionais e residuais
+## Troca local candidata e avisos residuais
 
-O `npm audit` atual retorna cinco entradas moderadas na cadeia `exceljs@4.4.0 → archiver@5.3.2 → archiver-utils@2/3, zip-stream@4 → glob@7.2.3`. Os registros são `archiver`, `archiver-utils`, `exceljs`, `glob` e `zip-stream`; são alertas transitivos da cadeia de geração de arquivos, separados dos oito pacotes alvo do hPanel.
+Nesta branch, `exceljs@4.4.0` e a dependência direta `jszip` foram removidos. `@alosha/xlsx@0.14.0` é a candidata para a rotina XLSX: licença MIT, Node.js `>=22`, leitor e escritor XLSX e dependência de runtime `fflate`. O `npm audit` retorna zero vulnerabilidades e a árvore não contém mais a cadeia `exceljs`/`archiver`/`zip-stream`/`glob`.
 
-`archiver-utils` usa `glob.sync`; `rimraf@2` (dependência de `fstream`, usado por `unzipper`) usa a API callback e `glob.sync`. Substituir esses `glob@7` por `glob@14.0.8` quebra compatibilidade. `exceljs@4.4.0` continua sendo a versão publicada mais recente e fixa `archiver@5` e `unzipper@^0.10.11`; o override de `unzipper` corrige o caminho de extração do importador, mas não remove os avisos da cadeia de geração de arquivos.
+Compatibilidade local verificada: modelo vazio com abas, títulos, notas, estilos, larguras e filtro; CEP como texto; modelo anterior; zeros iniciais; comentários do fixture; limite de 2 MB e 500 linhas; fórmulas, dados inválidos e arquivo corrompido; prévia pura sem gravação. `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` e `npm ci --dry-run` passaram nesta branch.
 
-O build, lint e testes cobrem o uso efetivo do importador, mas não homologam os métodos de exportação do ExcelJS. A resolução completa desses cinco registros requer atualização upstream compatível do ExcelJS/Archiver ou substituição avaliada dessa dependência.
+O pacote é recente e tem adoção pública pequena. A integração HTTP que depende do banco local de demonstração não foi executada porque `.demo/access.json` não está presente; não foi verificado banco isolado disponível. Assim, o resultado é um candidato local testado, sem homologação de ponta a ponta com banco. Esta alteração não foi publicada nem implantada.

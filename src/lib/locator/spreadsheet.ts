@@ -1,5 +1,4 @@
-import ExcelJS from "exceljs";
-import JSZip from "jszip";
+import ExcelJS, { type Cell } from "@alosha/xlsx/compat";
 import { inflateRawSync } from "node:zlib";
 import { LocatorError } from "./domain";
 import { IMPORT_COLUMNS, LEGACY_IMPORT_COLUMNS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, normalizeImportText, type ImportRow } from "./import";
@@ -25,25 +24,6 @@ function assertSafeArchive(buffer:Buffer) {
   offset+=46+buffer.readUInt16LE(offset+28)+buffer.readUInt16LE(offset+30)+buffer.readUInt16LE(offset+32);
  }
 }
-async function withoutWorkbookComments(buffer:Buffer):Promise<Buffer> {
- const archive=await JSZip.loadAsync(buffer);
- let changed=false;
- for(const entry of archive.file(/^xl\/worksheets\/_rels\/[^/]+\.rels$/)){
-  const xml=await entry.async("string");
-  const clean=xml.replace(/<(?:[\w.-]+:)?Relationship\b[^>]*\/>/g,tag=>
-   /\bType\s*=\s*["'][^"']*\/(?:comments|vmlDrawing)["']/.test(tag)?"":tag);
-  if(clean!==xml){archive.file(entry.name,clean);changed=true;}
- }
- if(!changed)return buffer;
- // Os comentários são metadados auxiliares. ExcelJS não reconhece todas as
- // formas válidas de armazená-los; importar somente as células evita a falha
- // de reconciliação, sem alterar valores, fórmulas ou os arquivos no disco.
- for(const entry of archive.file(/^xl\/worksheets\/[^/]+\.xml$/)){
-  const xml=await entry.async("string");
-  archive.file(entry.name,xml.replace(/<(?:[\w.-]+:)?legacyDrawing\b[^>]*(?:\/>|>\s*<\/(?:[\w.-]+:)?legacyDrawing\s*>)/g,""));
- }
- return archive.generateAsync({type:"nodebuffer",compression:"DEFLATE"});
-}
 export async function createImportTemplate():Promise<Buffer> {
  const book=new ExcelJS.Workbook();book.creator="JP Pereira";
  const sheet=book.addWorksheet("Parceiros",{views:[{state:"frozen",ySplit:1}]});
@@ -53,10 +33,10 @@ export async function createImportTemplate():Promise<Buffer> {
   cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF1C3F94"}};
   cell.font={name:"Calibri",size:11,bold:true,color:{argb:"FFFFFFFF"}};
   cell.alignment={vertical:"middle",wrapText:true};
-  cell.note=IMPORT_COLUMNS[index-1].required?"Campo obrigatório. Não altere o título da coluna.":"Campo opcional. Informe o DDD se preencher. Não altere o título da coluna.";
+  cell.note={texts:IMPORT_COLUMNS[index-1].required?"Campo obrigatório. Não altere o título da coluna.":"Campo opcional. Informe o DDD se preencher. Não altere o título da coluna."};
  });
  for(let row=2;row<=IMPORT_MAX_ROWS+1;row++)for(let col=1;col<=IMPORT_COLUMNS.length;col++)sheet.getCell(row,col).numFmt="@";
- sheet.autoFilter={from:"A1",to:"E1"};
+ sheet.autoFilter="A1:E1";
  const instructions=book.addWorksheet("Instruções");instructions.getColumn(1).width=105;
  const notes=["Como preencher a planilha de parceiros", "1. Preencha a aba Parceiros a partir da linha 2. Use uma linha por estabelecimento.",
   "2. Não altere os títulos das cinco colunas. Não use fórmulas, células mescladas ou imagens.",
@@ -71,21 +51,21 @@ export async function createImportTemplate():Promise<Buffer> {
  instructions.getRow(1).font={bold:true,size:16,color:{argb:"FF1C3F94"}};
  return Buffer.from(await book.xlsx.writeBuffer());
 }
-function cellText(cell:ExcelJS.Cell):string {
+function cellText(cell:Cell):string {
  const value=cell.value;
  if(value===null||value===undefined)return "";
  if(cell.isMerged)throw new LocatorError("Desfaça as células mescladas desta linha e preencha uma informação por coluna.");
  if(typeof value==="string")return value.trim();
  if(typeof value==="number"&&Number.isSafeInteger(value))return String(value);
+ if(cell.type===ExcelJS.ValueType.Formula)throw new LocatorError("Há uma fórmula nesta linha. Copie e cole apenas os valores como texto.");
  if(typeof value==="object"&&"richText" in value)return value.richText.map(part=>part.text).join("").trim();
- if(typeof value==="object"&&("formula" in value||"sharedFormula" in value))throw new LocatorError("Há uma fórmula nesta linha. Copie e cole apenas os valores como texto.");
  if(typeof value==="object"&&"hyperlink" in value)return value.text.trim();
  throw new LocatorError("Confira as células desta linha. Use texto, sem datas, erros ou fórmulas.");
 }
 export async function readImportSpreadsheet(buffer:Buffer):Promise<ImportRow[]> {
  if(buffer.length>IMPORT_MAX_BYTES)throw new LocatorError("Envie um arquivo Excel de até 2 MB.",413);
  const book=new ExcelJS.Workbook();
- try{assertSafeArchive(buffer);const cells=await withoutWorkbookComments(buffer);await book.xlsx.load(Uint8Array.from(cells).buffer);}catch{throw new LocatorError("Não foi possível abrir a planilha. Use o modelo .xlsx do painel, sem senha, imagens ou arquivos incorporados.");}
+ try{assertSafeArchive(buffer);await book.xlsx.load(Uint8Array.from(buffer));}catch{throw new LocatorError("Não foi possível abrir a planilha. Use o modelo .xlsx do painel, sem senha, imagens ou arquivos incorporados.");}
  const sheet=book.getWorksheet("Parceiros");
  if(!sheet)throw new LocatorError('A aba "Parceiros" não foi encontrada. Baixe o modelo do painel e mantenha o nome da aba.');
  const indices=new Map<string,number>();
@@ -98,7 +78,7 @@ export async function readImportSpreadsheet(buffer:Buffer):Promise<ImportRow[]> 
  const rows:ImportRow[]=[];
  sheet.eachRow((row,rowNumber)=>{
   if(rowNumber===1)return;
-  const nonempty:ExcelJS.Cell[]=[];row.eachCell(cell=>{if(cell.value!==null&&cell.value!==undefined&&cell.value!=="")nonempty.push(cell);});
+  const nonempty:Cell[]=[];row.eachCell(cell=>{if(cell.value!==null&&cell.value!==undefined&&cell.value!=="")nonempty.push(cell);});
   if(!nonempty.length||nonempty.every(cell=>typeof cell.value==="string"&&!cell.value.trim()))return;
   if(rows.length>=IMPORT_MAX_ROWS)throw new LocatorError(`Envie até ${IMPORT_MAX_ROWS} parceiros por arquivo. Divida a planilha em arquivos menores.`);
   const point:Record<string,string>={};let cellError:string|undefined;

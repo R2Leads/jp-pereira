@@ -16,7 +16,6 @@ const RECIPES = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["exceljs", "unzipper"],
   async redirects() {
     return [
       // URLs do WordPress que mudaram de endereço no site novo.

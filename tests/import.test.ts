@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import ExcelJS from "exceljs";
+import ExcelJS from "@alosha/xlsx/compat";
 import {readFile} from "node:fs/promises";
 import { previewImportRows, pointImportKey, IMPORT_COLUMNS, LEGACY_IMPORT_COLUMNS } from "../src/lib/locator/import";
 import { createImportTemplate, readImportSpreadsheet } from "../src/lib/locator/spreadsheet";
@@ -36,9 +36,14 @@ test("limita lote e rejeita coleção ou numeração de linhas inválidas",()=>{
  assert.throws(()=>previewImportRows([row(0)],[]));
 });
 test("modelo Excel vazio tem cinco colunas de endereço e CEP como texto",async()=>{
- const buffer=await createImportTemplate(); const book=new ExcelJS.Workbook();await book.xlsx.load(Uint8Array.from(buffer).buffer);
+ const buffer=await createImportTemplate(); const book=new ExcelJS.Workbook();await book.xlsx.load(Uint8Array.from(buffer));
  const sheet=book.getWorksheet("Parceiros")!;
  assert.equal(sheet.getCell("E2").numFmt,"@");assert.equal(sheet.columnCount,5);
+ assert.equal(sheet.getColumn(1).width,IMPORT_COLUMNS[0].width);
+ assert.equal(sheet.autoFilter,"A1:E1");
+ assert.equal(sheet.getCell("A1").font.bold,true);
+ assert.equal(sheet.getCell("A1").fill.fgColor?.argb,"FF1C3F94");
+ assert.match(sheet.getCell("A1").note?.texts?.[0]?.text??"",/obrigatório/);
  assert.equal(sheet.getCell("A2").value,null);assert.ok(book.getWorksheet("Instruções"));
  const headers=sheet.getRow(1).values;assert.ok(Array.isArray(headers));
  assert.deepEqual(headers.slice(1),["Nome do estabelecimento","Endereço completo, com número e bairro","Cidade","UF","CEP"]);

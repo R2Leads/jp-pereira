@@ -24,6 +24,7 @@
     "demo": "npm run demo:setup && npm run db:up && npm run db:init && npm run db:seed && npm run demo:dev"
   },
   "dependencies": {
+    "@alosha/xlsx": "0.14.0",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/nodemailer": "^8.0.2",
@@ -32,9 +33,7 @@
     "@types/react-dom": "19.2.3",
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
-    "exceljs": "4.4.0",
     "iron-session": "^9.0.1",
-    "jszip": "3.10.2",
     "next": "16.4.5",
     "nodemailer": "10.6.5",
     "pg": "8.20.0",
@@ -57,9 +56,6 @@
     "cross-spawn": "7.1.1",
     "js-yaml": "4.3.3",
     "flatted": "3.5.0",
-    "exceljs": {
-      "unzipper": "0.12.5"
-    },
     "minimatch@^11": "11.0.10",
     "minimatch@^10": "11.0.10"
   }
